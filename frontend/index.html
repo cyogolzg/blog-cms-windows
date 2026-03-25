@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>我的博客 - 管理后台</title>
+  <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; padding: 20px; }
+    .container { max-width: 1000px; margin: 0 auto; }
+    .header { background: rgba(255,255,255,0.95); padding: 20px 30px; border-radius: 12px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 4px 20px rgba(0,0,0,0.15); }
+    .header h1 { color: #667eea; font-size: 24px; }
+    .card { background: rgba(255,255,255,0.95); padding: 25px; border-radius: 12px; margin-bottom: 20px; box-shadow: 0 4px 20px rgba(0,0,0,0.15); }
+    .btn { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: #fff; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-size: 14px; transition: transform 0.2s; }
+    .btn:hover { transform: translateY(-2px); }
+    .btn:active { transform: translateY(0); }
+    .btn-sm { padding: 6px 12px; font-size: 12px; }
+    .btn-danger { background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); }
+    input, textarea, select { width: 100%; padding: 12px; margin: 8px 0; border: 2px solid #e0e0e0; border-radius: 6px; font-size: 14px; transition: border-color 0.2s; }
+    input:focus, textarea:focus, select:focus { outline: none; border-color: #667eea; }
+    textarea { min-height: 150px; resize: vertical; font-family: monospace; }
+    .article-list { list-style: none; }
+    .article-item { padding: 15px; border-left: 4px solid #667eea; background: #f8f9fa; margin-bottom: 10px; border-radius: 6px; transition: transform 0.2s; }
+    .article-item:hover { transform: translateX(5px); }
+    .article-title { font-weight: bold; color: #333; margin-bottom: 8px; }
+    .article-meta { font-size: 12px; color: #888; }
+    .tag { display: inline-block; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: #fff; padding: 4px 12px; border-radius: 20px; font-size: 12px; margin-right: 8px; }
+    .login-form { max-width: 400px; margin: 0 auto; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 15px; margin-bottom: 20px; }
+    .stat-card { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: #fff; padding: 20px; border-radius: 8px; text-align: center; }
+    .stat-number { font-size: 32px; font-weight: bold; }
+    .stat-label { font-size: 12px; opacity: 0.9; }
+    .alert { padding: 12px; border-radius: 6px; margin-bottom: 15px; }
+    .alert-error { background: #fee; color: #c00; border: 1px solid #fcc; }
+    .alert-success { background: #efe; color: #080; border: 1px solid #cfc; }
+    .tabs { display: flex; gap: 10px; margin-bottom: 20px; }
+    .tab { padding: 10px 20px; background: rgba(255,255,255,0.3); border-radius: 6px; cursor: pointer; transition: background 0.2s; }
+    .tab.active { background: rgba(255,255,255,0.9); color: #667eea; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div class="container">
+      <!-- 头部 -->
+      <div class="header">
+        <h1>🦞 我的博客管理后台</h1>
+        <div>
+          <span v-if="user" style="margin-right: 15px;">👤 {{ user.username }}</span>
+          <button v-if="token" @click="logout" class="btn btn-danger btn-sm">退出</button>
+        </div>
+      </div>
+
+      <!-- 登录表单 -->
+      <div v-if="!token" class="card login-form">
+        <h2 style="margin-bottom: 20px; color: #667eea;">管理员登录</h2>
+        <input v-model="form.username" placeholder="用户名 (admin)" />
+        <input v-model="form.password" type="password" placeholder="密码 (admin123)" @keyup.enter="login" />
+        <button @click="login" class="btn" style="width: 100%; margin-top: 15px;">登录</button>
+        <div v-if="error" class="alert alert-error" style="margin-top: 15px;">{{ error }}</div>
+      </div>
+
+      <!-- 主界面 -->
+      <div v-else>
+        <!-- 统计卡片 -->
+        <div class="stats">
+          <div class="stat-card">
+            <div class="stat-number">{{ articles.length }}</div>
+            <div class="stat-label">文章总数</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-number">{{ categories.length }}</div>
+            <div class="stat-label">分类数量</div>
+          </div>
+        </div>
+
+        <!-- 标签页 -->
+        <div class="tabs">
+          <div class="tab" :class="{ active: currentTab === 'articles' }" @click="currentTab = 'articles'">📝 文章管理</div>
+          <div class="tab" :class="{ active: currentTab === 'create' }" @click="currentTab = 'create'">✍️ 写文章</div>
+          <div class="tab" :class="{ active: currentTab === 'categories' }" @click="currentTab = 'categories'">📂 分类</div>
+        </div>
+
+        <!-- 文章列表 -->
+        <div v-if="currentTab === 'articles'" class="card">
+          <h3 style="margin-bottom: 15px;">文章列表</h3>
+          <ul class="article-list">
+            <li v-for="article in articles" :key="article.id" class="article-item">
+              <div class="article-title">{{ article.title }}</div>
+              <div class="article-meta">
+                📅 {{ formatDate(article.createdAt) }} | 
+                👁 {{ article.viewCount }} 次阅读 | 
+                <span :class="article.status === 'published' ? 'tag' : 'tag'">{{ article.status === 'published' ? '已发布' : '草稿' }}</span>
+              </div>
+            </li>
+            <li v-if="articles.length === 0" style="text-align: center; color: #888; padding: 30px;">暂无文章，快去写一篇吧！</li>
+          </ul>
+        </div>
+
+        <!-- 创建文章 -->
+        <div v-if="currentTab === 'create'" class="card">
+          <h3 style="margin-bottom: 15px;">写文章</h3>
+          <input v-model="newArticle.title" placeholder="文章标题" />
+          <select v-model="newArticle.category">
+            <option value="">选择分类</option>
+            <option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
+          </select>
+          <textarea v-model="newArticle.summary" placeholder="文章摘要（可选）" rows="2"></textarea>
+          <textarea v-model="newArticle.content" placeholder="文章内容（支持 Markdown）" rows="15"></textarea>
+          <select v-model="newArticle.status">
+            <option value="draft">保存为草稿</option>
+            <option value="published">立即发布</option>
+          </select>
+          <button @click="createArticle" class="btn" style="margin-top: 15px;">发布文章</button>
+          <div v-if="createMessage" :class="['alert', 'alert-' + createMessage.type]" style="margin-top: 15px;">{{ createMessage.text }}</div>
+        </div>
+
+        <!-- 分类列表 -->
+        <div v-if="currentTab === 'categories'" class="card">
+          <h3 style="margin-bottom: 15px;">分类列表</h3>
+          <div>
+            <span v-for="cat in categories" :key="cat.id" class="tag" style="margin: 5px; font-size: 14px;">
+              {{ cat.name }}
+            </span>
+          </div>
+          <p style="margin-top: 20px; color: #888; font-size: 14px;">💡 分类管理功能开发中...</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const { createApp, ref, onMounted } = Vue;
+
+    createApp({
+      setup() {
+        const token = ref(localStorage.getItem('blog_token'));
+        const user = ref(JSON.parse(localStorage.getItem('blog_user') || '{}'));
+        const form = ref({ username: '', password: '' });
+        const error = ref('');
+        const articles = ref([]);
+        const categories = ref([]);
+        const currentTab = ref('articles');
+        const newArticle = ref({ title: '', content: '', summary: '', category: '', status: 'draft' });
+        const createMessage = ref(null);
+
+        const API = 'http://localhost:3000';
+
+        const fetchArticles = async () => {
+          try {
+            const res = await fetch(`${API}/api/articles`);
+            const data = await res.json();
+            articles.value = data.articles || [];
+          } catch (e) { console.error('获取文章失败:', e); }
+        };
+
+        const fetchCategories = async () => {
+          try {
+            const res = await fetch(`${API}/api/categories`);
+            const data = await res.json();
+            categories.value = data.categories || [];
+          } catch (e) { console.error('获取分类失败:', e); }
+        };
+
+        const login = async () => {
+          error.value = '';
+          if (!form.value.username || !form.value.password) {
+            error.value = '请输入用户名和密码';
+            return;
+          }
+          try {
+            const res = await fetch(`${API}/api/auth/login`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(form.value)
+            });
+            const data = await res.json();
+            if (data.token) {
+              token.value = data.token;
+              user.value = data.user;
+              localStorage.setItem('blog_token', data.token);
+              localStorage.setItem('blog_user', JSON.stringify(data.user));
+              form.value = { username: '', password: '' };
+              fetchArticles();
+              fetchCategories();
+            } else {
+              error.value = data.error || '登录失败';
+            }
+          } catch (e) { error.value = '网络错误，请检查后端是否运行'; }
+        };
+
+        const logout = () => {
+          token.value = null;
+          user.value = {};
+          localStorage.removeItem('blog_token');
+          localStorage.removeItem('blog_user');
+        };
+
+        const createArticle = async () => {
+          createMessage.value = null;
+          if (!newArticle.value.title) {
+            createMessage.value = { type: 'error', text: '标题不能为空' };
+            return;
+          }
+          try {
+            const res = await fetch(`${API}/api/articles`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(newArticle.value)
+            });
+            const data = await res.json();
+            if (data.id) {
+              createMessage.value = { type: 'success', text: '✅ 文章创建成功！' };
+              newArticle.value = { title: '', content: '', summary: '', category: '', status: 'draft' };
+              fetchArticles();
+              setTimeout(() => createMessage.value = null, 3000);
+            } else {
+              createMessage.value = { type: 'error', text: data.error || '创建失败' };
+            }
+          } catch (e) { createMessage.value = { type: 'error', text: '网络错误' }; }
+        };
+
+        const formatDate = (dateStr) => {
+          if (!dateStr) return '';
+          return new Date(dateStr).toLocaleString('zh-CN');
+        };
+
+        onMounted(() => {
+          if (token.value) {
+            fetchArticles();
+            fetchCategories();
+          }
+        });
+
+        return { token, user, form, error, articles, categories, currentTab, newArticle, createMessage, login, logout, createArticle, formatDate };
+      }
+    }).mount('#app');
+  </script>
+</body>
+</html>
